@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-title" content="逐日记">
-<link rel="manifest" href="manifest.json?v=78">
+<link rel="manifest" href="manifest.json?v=79">
 <link rel="apple-touch-icon" href="icon-192.png">
-  <title>逐日记 v23.10.7</title>
+  <title>逐日记 v23.10.8</title>
 <style>
 /* ===== Reset ===== */
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -105,8 +105,8 @@ body{font-family:var(--font);color:var(--text);font-size:15px;line-height:1.5;-w
 .subject-chip .emoji{font-size:15px}
 .subject-chip.add{color:var(--text4);background:transparent;border:1.5px dashed var(--sep2)}
 
-/* V23.3.9: 氛围卡片下方展开输入区域 */
-.atm-input-expand{display:none;margin-top:0;animation:atmExpandIn .25s ease}
+/* V23.10.8: 氛围卡片识别输入框常显 */
+.atm-input-expand{display:block;margin-top:0;animation:atmExpandIn .25s ease}
 .atm-input-expand.show{display:block}
 @keyframes atmExpandIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
 .input-section{padding:5px 20px 20px}
@@ -1129,11 +1129,11 @@ body{font-family:var(--font);color:var(--text);font-size:15px;line-height:1.5;-w
         </div>
       </div>
 
-      <div class="atm-input-expand" id="atmInputExpand" style="display:none">
-        <textarea class="text-input" id="textInput" style="margin-top:8px;min-height:28px;padding:8px 16px;border-radius:15px" placeholder="说点什么..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+      <div class="atm-input-expand show" id="atmInputExpand">
+        <textarea class="text-input" id="textInput" style="margin-top:8px;min-height:28px;padding:8px 16px;border-radius:15px" placeholder="直接输入，如：昨天喝水8杯，今天跑步30分钟" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
         <div class="input-btns" style="margin-top:8px">
           <button class="btn btn-primary" id="parseBtn" onclick="parseInput()" style="border-radius:9999px;flex:1">识别</button>
-          <button class="btn btn-ghost" onclick="clearInput();toggleAtmInputExpand(false)">清除</button>
+          <button class="btn btn-ghost" onclick="clearInput()">清除</button>
         </div>
       </div>
     </div>
@@ -1420,7 +1420,7 @@ body{font-family:var(--font);color:var(--text);font-size:15px;line-height:1.5;-w
       <div class="settings-card-section">
         <div class="settings-version-row">
           <div class="settings-version-label">版本</div>
-          <div class="settings-version-num">v23.10.7</div>
+          <div class="settings-version-num">v23.10.8</div>
         </div>
         <div class="settings-card-item" onclick="showToast('逐日记：记录每一个微小行为，见证累积的力量 💪')">
           <div class="settings-card-item-icon"><img src="icon-192.png" style="width:22px;height:22px;border-radius:6px;object-fit:cover"></div>
@@ -4873,9 +4873,8 @@ function handleAtmAddUp(e){
   if(btn) btn.style.transform = '';
   if(label && !_atmRecognition) label.textContent = '长按语音';
   if(!_atmAddTriggered){
-    // 单击：展开/收起输入区域
-    var expandEl = document.getElementById('atmInputExpand');
-    if(expandEl) toggleAtmInputExpand(!expandEl.classList.contains('show'));
+    // V23.10.8: 单击聚焦常显输入框，不再切换显隐
+    toggleAtmInputExpand(true);
   } else {
     // 长按结束，停止语音
     _atmAddTriggered = false;
@@ -4887,14 +4886,18 @@ function handleAtmAddUp(e){
 function toggleAtmInputExpand(show){
   var expandEl = document.getElementById('atmInputExpand');
   if(!expandEl) return;
+  // V23.10.8: 保留旧调用兼容，输入区始终常显；调用时仅按需聚焦
+  expandEl.classList.add('show');
+  expandEl.style.display = 'block';
   if(show){
-    expandEl.classList.add('show');
-    expandEl.style.display = 'block';
-    setTimeout(function(){ document.getElementById('textInput').focus(); }, 100);
-  } else {
-    expandEl.classList.remove('show');
-    expandEl.style.display = 'none';
-    stopAtmVoiceIfRunning();
+    setTimeout(function(){
+      var input = document.getElementById('textInput');
+      if(input){
+        input.readOnly = false;
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    }, 100);
   }
 }
 
@@ -6781,6 +6784,15 @@ function openQuickAddModal(name){
   html += '<div style="width:32px;height:32px;border-radius:50%;background:var(--card2);display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--text3);cursor:pointer;flex-shrink:0;transition:all .15s" onclick="closeModal()">✕</div>';
   html += '</div>';
 
+  // V23.10.8: 日期与时间一行两列，默认今天与当前时刻，可修改历史记录
+  var quickNow = new Date();
+  html += '<div style="display:flex;gap:8px;margin-bottom:12px">';
+  html += '<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--text4);margin-bottom:4px">日期</div>';
+  html += '<input type="date" id="quickDate" value="'+formatDate(quickNow)+'" aria-label="记录日期" style="width:100%;height:40px;min-height:40px;margin-bottom:0;padding:0 10px;border-radius:15px;border:none;background:var(--card2);color:var(--text);font-size:14px;outline:none;box-sizing:border-box"></div>';
+  html += '<div style="flex:1;min-width:0"><div style="font-size:12px;color:var(--text4);margin-bottom:4px">时间</div>';
+  html += '<input type="time" id="quickTime" value="'+formatTime(quickNow)+'" aria-label="记录时间" style="width:100%;height:40px;min-height:40px;margin-bottom:0;padding:0 10px;border-radius:15px;border:none;background:var(--card2);color:var(--text);font-size:14px;outline:none;box-sizing:border-box"></div>';
+  html += '</div>';
+
   
   // 主体选择
   html += '<div style="margin-bottom:12px">';
@@ -6854,6 +6866,27 @@ function quickAddConfirm(name){
   var unit = unitInput ? (unitInput.value.trim() || '次') : '次';
   var subject = subInput ? subInput.value : 'user';
   var notes = notesInput ? notesInput.value.trim() : '';
+  // V23.10.8: 按弹窗选择的日期时间入库，缺失或非法时不关闭弹窗、不写记录
+  var dateInput = document.getElementById('quickDate');
+  var timeInput = document.getElementById('quickTime');
+  var selectedDate = dateInput ? dateInput.value.trim() : '';
+  var selectedTime = timeInput ? timeInput.value.trim() : '';
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(selectedDate)){ showToast('请选择有效日期'); return; }
+  if(!/^\d{2}:\d{2}$/.test(selectedTime)){ showToast('请选择有效时间'); return; }
+  var dateParts = selectedDate.split('-');
+  var timeParts = selectedTime.split(':');
+  var selectedYear = parseInt(dateParts[0],10);
+  var selectedMonth = parseInt(dateParts[1],10);
+  var selectedDay = parseInt(dateParts[2],10);
+  var selectedHour = parseInt(timeParts[0],10);
+  var selectedMinute = parseInt(timeParts[1],10);
+  if(selectedMonth < 1 || selectedMonth > 12 || selectedDay < 1 || selectedDay > 31 || selectedHour > 23 || selectedMinute > 59){
+    showToast('日期或时间无效'); return;
+  }
+  var now = new Date(selectedYear, selectedMonth-1, selectedDay, selectedHour, selectedMinute);
+  if(now.getFullYear() !== selectedYear || now.getMonth() !== selectedMonth-1 || now.getDate() !== selectedDay){
+    showToast('日期不存在，请重新选择'); return;
+  }
   // V23.8.0: 读取"本次时长（分钟）"输入框（仅本次有效，不修改动作默认时长）
   var durInput = document.getElementById('quickDuration');
   var actualDuration = null;
@@ -6881,7 +6914,6 @@ function quickAddConfirm(name){
   }
   
   var icon = foundIcon || getActionIcon(name, null, category);
-  var now = new Date();
   
   var record = {
     id: Date.now() + '_' + Math.random().toString(36).substr(2,6),
